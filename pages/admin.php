@@ -1,0 +1,507 @@
+<?php
+  session_start();
+  include 'db_connect.php';
+
+  // Check if the session variables are set properly
+  if (!isset($_SESSION['role'], $_SESSION['SK_Kod_Sek'])) {
+    $_SESSION['status'] = "Data untuk sesi anda tidak mencukupi! Sila log masuk semula";
+    $_SESSION['status_type'] = "error";
+    header('Location: dashboard.php');
+  }
+
+  // Additional check: If role is 'admin', ensure admin_role is set
+  if ($_SESSION['role'] === 'admin' && !isset($_SESSION['admin_role'])) {
+    $_SESSION['status'] = "Kategori admin tidak diset!";
+    $_SESSION['status_type'] = "error";
+    header('Location: dashboard.php');
+  }
+
+  $role = $_SESSION['role'];
+  if($role == 'admin'){
+    $admin_role = $_SESSION['admin_role']; 
+  }
+
+  $SK_Kod_Sek = $_SESSION['SK_Kod_Sek'];
+  $email = '';
+  $query = '';
+
+  // Check for search query
+  $search = isset($_GET['search']) ? $conn->real_escape_string($_GET['search']) : '';
+
+  // Set the current page from query parameter or default to page 1
+  $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+  $rows_per_page = 50; // Number of rows per page
+  $offset = ($page - 1) * $rows_per_page; // Calculate the offset
+
+  if ($role == 'admin') {
+    // Fetch admin data only when logged in as admin
+    if (!empty($search)) {
+        // Search for admin details (AD_Email, AD_Nama, AD_Password, etc.)
+        $sql = "SELECT AD_Email, AD_Nama, AD_Password, AD_Jenis, SK_Kod_Sek, PPD_ID 
+                FROM admin
+                WHERE AD_Email LIKE ? OR AD_Nama LIKE ? OR PPD_ID LIKE ?
+                LIMIT ? OFFSET ?";
+        
+        $stmt = $conn->prepare($sql);
+        $searchTerm = '%' . $search . '%'; // Prepare the search term with wildcards
+
+        // Binding parameters:
+        // "ssssi" means two strings (searchTerm for both AD_Email and AD_Nama), followed by one string for PPD_ID, and then three integers (SK_Kod_Sek, rows_per_page, offset)
+        $stmt->bind_param("ssssi", $searchTerm, $searchTerm, $searchTerm, $rows_per_page, $offset);
+
+        $stmt->execute();
+        $result = $stmt->get_result();
+    } else {
+        // Default query to fetch admin data
+        $sql = "SELECT AD_Email, AD_Nama, AD_Password, AD_Jenis, SK_Kod_Sek, PPD_ID 
+                FROM admin
+                LIMIT ? OFFSET ?";
+
+        $stmt = $conn->prepare($sql);
+        // Binding parameters: "sii" means one string (SK_Kod_Sek) and two integers (rows_per_page and offset)
+        $stmt->bind_param("ii", $rows_per_page, $offset);
+
+        $stmt->execute();
+        $result = $stmt->get_result();
+    }
+
+    // Get the total number of records for pagination without any filters
+    $count_sql = "SELECT COUNT(*) AS total FROM admin" ;
+    $count_stmt = $conn->prepare($count_sql);
+    $count_stmt->execute();
+
+    // Execute and fetch the result
+    $count_result = $count_stmt->get_result();
+    $count_row = $count_result->fetch_assoc();
+    $total_rows = $count_row['total']; // Get the total number of records
+    $total_pages = ceil($total_rows / $rows_per_page); // Calculate total pages
+  }
+
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <link rel="apple-touch-icon" sizes="76x76" href="../assets/img/apple-icon.png">
+  <link rel="icon" type="image/png" href="../assets/img/logo sstp.jpg">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
+  <title>
+    SSTP JPNK
+  </title>
+  <!--     Fonts and icons     -->
+  <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Inter:300,400,500,600,700,900" />
+  <!-- Nucleo Icons -->
+  <link href="../assets/css/nucleo-icons.css" rel="stylesheet" />
+  <link href="../assets/css/nucleo-svg.css" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <script src="https://kit.fontawesome.com/42d5adcbca.js" crossorigin="anonymous"></script>
+  <!-- Material Icons -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" />
+  <!-- CSS Files -->
+  <link id="pagestyle" href="../assets/css/material-dashboard.css?v=3.2.0" rel="stylesheet" />
+</head>
+
+<body class="g-sidenav-show  bg-gray-100">
+  <aside class="sidenav navbar navbar-vertical navbar-expand-xs border-radius-lg fixed-start ms-2  bg-white my-2" id="sidenav-main" style="overflow: hidden; height: 120vh;">
+    <div class="sidenav-header text-center">
+      <i class="fas fa-times p-3 cursor-pointer text-dark opacity-5 position-absolute end-0 top-0 d-none d-xl-none" aria-hidden="true" id="iconSidenav"></i>
+      <a class="navbar-brand d-flex flex-column align-items-center px-4 py-3 m-0" href="../pages/dashboard.php" target="_blank">
+      <img src="../assets/img/jata kpm jpnk.png" class="navbar-brand-img" width="165px" height="79px" alt="main_logo">
+      </a>
+      <a href="../pages/profile.php">
+        <div class="user-details text-uppercase text-md mt-2">
+          <strong class="text-sm"><?php echo $_SESSION['name']; ?></strong>
+          <p class="text-xs text-muted"><?php echo ucfirst($_SESSION['role']); ?></p> <!-- Role: Guru or Admin -->
+        </div>
+      </a>
+    </div>
+    <hr class="horizontal dark mt-0 mb-2">
+    <div class="collapse navbar-collapse  w-auto " id="sidenav-collapse-main">
+      <ul class="navbar-nav">
+        <li class="nav-item">
+          <a class="nav-link text-dark" href="../pages/dashboard.php">
+            <i class="fa fa-th opacity-5"></i>
+            <span class="nav-link-text ms-1">Dashboard</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link text-dark dropdown-toggle" href="#" id="dropdownMenuLink" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fa fa-briefcase opacity-5"></i>
+            <span class="nav-link-text ms-1">Aktiviti</span>
+          </a>
+          <ul class="dropdown-menu" aria-labelledby="dropdownMenuLink" style="padding: 5px; margin: 0;">
+            <li class="dropdown-item"><a class="nav-link text-dark" href="../pages/daftar_rekod_aktiviti.php">
+                <i class="fa fa-pencil-square opacity-5"></i>
+                <span class="nav-link-text ms-1">Rekod Aktiviti Baharu</span>
+              </a>
+            </li>
+            <li class="dropdown-item"><a class="nav-link text-dark" href="../pages/rekod_aktiviti.php">
+                <i class="fa fa-list-alt opacity-5"></i>
+                <span class="nav-link-text ms-2">Senarai Rekod Aktiviti</span>
+              </a>
+            </li>
+            <li class="dropdown-item"><a class="nav-link text-dark" href="../pages/statistik.php">
+                <i class="fa fa-line-chart opacity-5"></i>
+                <span class="nav-link-text ms-1">Statistik Aktiviti</span>
+              </a>
+            </li>
+          </ul>
+        </li>
+        <?php
+        if ($role === 'admin' && ($admin_role === 'Negeri' || $admin_role === 'PPD')){
+        ?>
+        <li class="nav-item">
+          <a class="nav-link text-dark dropdown-toggle" href="#" id="dropdownMenuLink" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fa fa-trophy opacity-5"></i>
+            <span class="nav-link-text ms-1">Pertandingan</span>
+          </a>
+          <ul class="dropdown-menu" aria-labelledby="dropdownMenuLink" style="padding: 0px; margin:0;">
+            <li class="dropdown-item"><a class="nav-link text-dark" href="../pages/daftar_pertandingan.php">
+                <i class="fa fa-pencil-square opacity-5"></i>
+                <span class="nav-link-text ms-1">Daftar Pertandingan Baharu</span>
+              </a>
+            </li>
+            <li class="dropdown-item"><a class="nav-link text-dark" href="../pages/senarai_pertandingan.php">
+                <i class="fa fa-list-alt opacity-5"></i>
+                <span class="nav-link-text ms-2">Senarai Pertandingan</span>
+              </a>
+            </li>
+          </ul>
+        </li>
+        <?php } ?>
+        <li class="nav-item">
+          <a class="nav-link text-dark" href="../pages/laporan.php">
+            <i class="fa fa-file-text opacity-5"></i>
+            <span class="nav-link-text ms-1">Laporan</span>
+          </a>
+        </li>
+        <?php if ($role === 'admin' && ($admin_role === 'Negeri' || $admin_role === 'PPD')){?>
+        <li class="nav-item">
+            <a class="nav-link text-dark dropdown-toggle" href="#" id="dropdownMenuLink" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="fa fa-certificate opacity-5"></i>
+              <span class="nav-link-text ms-1">Sijil</span>
+            </a>
+            <ul class="dropdown-menu" aria-labelledby="dropdownMenuLink" style=" margin: 0;">
+              <li class="dropdown-item"><a class="nav-link text-dark" href="../pages/certificate_template.php">
+                  <i class="fa fa-upload opacity-5"></i>
+                  <span class="nav-link-text ms-2">Muat Naik Templat Sijil</span>
+                </a>
+              </li>
+              <li class="dropdown-item"><a class="nav-link text-dark" href="../pages/generate_certificate.php">
+                  <i class="fa fa-print opacity-5"></i>
+                  <span class="nav-link-text ms-2">Muat Turun Sijil</span>
+                </a>
+              </li>
+            </ul>
+          </li>
+        <?php } ?>
+        <?php if ($role === 'guru' || $role === 'admin' && ($admin_role === 'Sekolah' || $admin_role === 'PPD')) {?>
+          <li class="dropdown-item"><a class="nav-link text-dark" href="../pages/generate_certificate.php">
+                <i class="fa fa-print opacity-5"></i>
+                <span class="nav-link-text ms-2">Muat Turun Sijil</span>
+              </a>
+            </li>
+          <?php }?>
+        <li class="nav-item mt-3">
+          <h6 class="ps-4 ms-2 text-uppercase text-xs text-dark font-weight-bolder opacity-5">Ruang Pengguna</h6>
+        </li>
+        <li class="nav-item"><a class="nav-link text-dark" href="../pages/profile.php">
+              <i class="fa fa-user-circle opacity-5"></i>
+              <span class="nav-link-text ms-1">Profil</span>
+            </a>
+          </li>
+          <?php if ($role === 'guru') { ?>
+        <li class="nav-item"><a class="nav-link text-dark" href="../pages/profil_bimbingan.php">
+              <i class="fa fa-address-book opacity-5"></i>
+              <span class="nav-link-text ms-1">Profil Bimbingan</span>
+            </a>
+          </li>
+        <?php }?>
+          <?php
+        if ($role === 'admin' && ($admin_role === 'Negeri' || $admin_role === 'PPD')){
+        ?>
+        <li class="nav-item">
+          <a class="nav-link active bg-gradient-dark text-white dropdown-toggle" href="#" id="dropdownMenuLink" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fa fa-user opacity-5"></i>
+            <span class="nav-link-text ms-1">Admin</span>
+          </a>
+          <ul class="dropdown-menu" aria-labelledby="dropdownMenuLink" style="padding: 5px; margin: 0;">
+            <li class="dropdown-item"><a class="nav-link active text-dark" style="background-color: #d4d4d4;" href="../pages/admin.php">
+                <i class="fa fa-list-alt opacity-5"></i>
+                <span class="nav-link-text ms-1">Senarai Admin</span>
+              </a>
+            </li>
+            <li class="dropdown-item"><a class="nav-link text-dark" href="../pages/tambah_admin.php">
+                <i class="fa fa-users opacity-5"></i>
+                <span class="nav-link-text ms-1">Daftar Admin</span>
+              </a>
+            </li>
+          </ul>
+        </li>
+        <?php } ?>
+            <?php if ($role === 'admin' && ($admin_role === 'Sekolah')){?>
+              <li class="nav-item">
+                <a class="nav-link text-dark dropdown-toggle" href="#" id="pelajarDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                  <i class="fa fa-users opacity-5"></i>
+                  <span class="nav-link-text ms-1">Pelajar</span>
+                </a>
+                <ul class="dropdown-menu" aria-labelledby="pelajarDropdown" style="padding: 5px; margin: 0;">
+                  <li class="dropdown-item">
+                    <a class="nav-link text-dark" href="../pages/pelajar.php">
+                      <i class="fa fa-list-alt opacity-5"></i>
+                      <span class="nav-link-text ms-1">Senarai Pelajar</span>
+                    </a>
+                  </li>
+                  <li class="dropdown-item">
+                    <a class="nav-link text-dark" href="../pages/tambah_pelajar.php">
+                      <i class="fa fa-user-plus opacity-5"></i>
+                      <span class="nav-link-text ms-1">Daftar Pelajar</span>
+                    </a>
+                  </li>
+                  <li class="dropdown-item">
+                    <a class="nav-link text-dark" href="../pages/import_pelajar.php">
+                      <i class="fa fa-id-badge opacity-5"></i>
+                      <span class="nav-link-text ms-1">Import Pelajar</span>
+                    </a>
+                  </li>
+                </ul>
+              </li>
+            <?php 
+            }
+            ?>
+        </li>
+      </ul>
+    </div>
+  </aside>
+  <main class="main-content position-relative max-height-vh-100 h-100 border-radius-lg ">
+    <!-- Navbar -->
+    <nav class="navbar navbar-main navbar-expand-lg px-0 mx-3 shadow-none border-radius-xl" id="navbarBlur" data-scroll="true">
+        <div class="container-fluid py-1 px-3">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb bg-transparent mb-0 pb-0 pt-1 px-0 me-sm-6 me-5">
+                <li class="breadcrumb-item text-sm"><a class="opacity-5 text-dark" href="javascript:;">Halaman</a></li>
+                <li class="breadcrumb-item text-sm text-dark active" aria-current="page"><a href="../pages/admin.php">Senarai Admin</a></li>
+                </ol>
+            </nav>
+       <div class="collapse navbar-collapse mt-sm-0 mt-2 me-md-0 me-sm-4" id="navbar">
+        <div class="ms-md-auto pe-md-3 d-flex ">
+            <form action="admin.php" method="GET" class="d-flex">
+                <div class="input-group" style="border: 1px solid black; border-radius:5px; padding-left: 5px; height:45px">
+                    <label class="form-label"></label>
+                    <input type="text" class="form-control" name="search" placeholder="Carian nama atau emel">
+                </div>
+                <button type="submit" class="btn btn-primary ms-2" style="padding-left: 13px; width:30%; height:45px;" >Cari</button>
+            </form>
+        </div>
+        </div>
+          <ul class="navbar-nav d-flex align-items-center  justify-content-end">
+            <li class="nav-item d-flex align-items-center">
+              <nav>
+                <ul class="nav">
+                  <li class="nav-item d-xl-none ps-3 d-flex align-items-center">
+                    <a href="javascript:;" class="nav-link text-body p-0" id="iconNavbarSidenav">
+                      <div class="sidenav-toggler-inner">
+                        <i class="fa fa-bars fa-lg" data-bs-toggle="tooltip" data-bs-placement="bottom" title="sidebar"></i>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="nav-item d-flex align-items-center justify-content-center">
+                    <a href="../pages/profile.php" class="nav-link text-body font-weight-bold px-0 d-flex align-items-center">
+                      <i class="fa fa-user-circle fa-xl" data-bs-toggle="tooltip" data-bs-placement="bottom" title="profil"></i>
+                    </a>
+                  </li>
+                  <li class="nav-item d-flex align-items-center justify-content-center">
+                    <a href="../pages/sign-out.php" class="nav-link text-body font-weight-bold px-2 d-flex align-items-center">
+                      <i class="fa fa-sign-out fa-xl" data-bs-toggle="tooltip" data-bs-placement="bottom" title="log keluar"></i>
+                    </a>
+                  </li>
+                </ul>
+              </nav>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+    <!-- End Navbar -->
+    <div class="container-fluid py-2">
+      <div class="row">
+        <?php
+          if (isset($_SESSION['status']) && isset($_SESSION['status_type'])) {
+              // Assign the status type to a Bootstrap alert class
+              $statusType = '';
+              switch ($_SESSION['status_type']) {
+                  case 'success':
+                      $statusType = 'success'; // Green
+                      break;
+                  case 'error':
+                      $statusType = 'danger'; // Red
+                      break;
+                  case 'info':
+                      $statusType = 'info'; // Blue
+                      break;
+                  case 'warning':
+                  default:
+                      $statusType = 'warning'; // Yellow (default)
+                      break;
+              }
+              ?>
+              <div class="alert alert-<?php echo $statusType; ?> alert-dismissible fade show" style="width: 98%;" role="alert">
+                  <strong>Notifikasi : </strong> <?php echo $_SESSION['status']; ?>
+                  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">X</button>
+              </div>
+              <br>
+              <?php
+              unset($_SESSION['status']);       // Clear the status message
+              unset($_SESSION['status_type']); // Clear the status type
+          }
+        ?>
+        <div class="col-12">
+          <div class="card my-4" style="border-color: lightgrey;">
+            <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+              <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                <h6 class="text-white text-capitalize ps-3">Senarai Admin</h6>
+              </div>
+            <div class="card-body px-0 pb-2">
+              <div class="table-responsive p-0">
+                <table class="table table-info table-hover align-items-center mb-1" style="border: 4px solid black;">
+                  <thead>
+                    <tr class="text-sm">
+                      <th class="text-uppercase text-center text-secondary bg-gradient-dark text-sm text-white" style="border-bottom:3px solid black; background-color:black;">BIL</th>
+                      <th class="text-uppercase text-center text-secondary bg-gradient-dark text-sm text-white" style="border-bottom:3px solid black; background-color:black;">NAMA</th>
+                      <th class="text-uppercase text-center text-secondary bg-gradient-dark text-sm text-white" style="border-bottom:3px solid black; background-color:black;">EMEL</th>
+                      <th class="text-uppercase text-center text-secondary bg-gradient-dark text-sm text-white" style="border-bottom:3px solid black; background-color:black;">KATEGORI ADMIN</th>
+                      <th class="text-uppercase text-center text-secondary bg-gradient-dark text-sm text-white" style="border-bottom:3px solid black; background-color:black;">KOD SEK</th>
+                      <th class="text-uppercase text-center text-secondary bg-gradient-dark text-sm text-white" style="border-bottom:3px solid black; background-color:black;">KOD PPD</th>
+                      <th class="text-uppercase text-center text-secondary bg-gradient-dark text-sm text-white" style="border-bottom:3px solid black; background-color:black;">AKSI</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                  <?php
+                    $bil = ($page - 1) * $rows_per_page + 1; // Adjust for pagination
+                    // Display results in the table
+                    if ($result->num_rows > 0) {
+                        while ($row = $result->fetch_assoc()) {
+                            echo "<tr>
+                                    <td class='text-center text-uppercase bg-gradient-secondary text-sm text-light' style='border-bottom:1px solid black;'>{$bil}</td>
+                                    <td class='text-center text-uppercase bg-gradient-light text-sm text-dark' style='border-bottom:1px solid black;'>{$row['AD_Nama']}</td>
+                                    <td class='text-center text-sm bg-gradient-light text-dark' style='border-bottom:1px solid black;'>{$row['AD_Email']}</td>
+                                    <td class='text-center text-sm bg-gradient-light text-uppercase text-dark' style='border-bottom:1px solid black;'>{$row['AD_Jenis']}</td>
+                                    <td class='text-center text-sm bg-gradient-light text-uppercase text-dark' style='border-bottom:1px solid black;'>" . 
+                                                (!empty($row['SK_Kod_Sek']) ? htmlspecialchars($row['SK_Kod_Sek']) : '-') . "</td>
+                                    <td class='text-center text-sm bg-gradient-light text-uppercase text-dark' style='border-bottom:1px solid black;'>" . 
+                                        (!empty($row['PPD_ID']) ? htmlspecialchars($row['PPD_ID']) : '-') . "</td>
+                                    <td class='text-center text-sm bg-gradient-light text-uppercase text-dark' style='border-bottom:1px solid black;'>
+                                      <a href='edit_admin.php?AD_Email=" . $row['AD_Email'] . "' class='btn btn-info btn-sm'>Edit</a>
+                                      <a href='padam_admin.php?AD_Email=" . $row['AD_Email'] . "'  onclick='return confirmDelete()' class='btn btn-danger btn-sm'>Padam</a>
+                                    </td>
+                                  </tr>";
+                                  $bil++; // Increment the counter for the next row
+                        }
+                    } else {
+                        echo "<tr><td colspan='6' class='text-center' style='border-bottom:3px solid lightgray;'>Tiada Rekod Dijumpai</td></tr>";
+                    }
+                    ?>
+                  </tbody>
+                </table>
+                <br>
+              </div>
+              <nav aria-label="Page navigation example">
+    <ul class="pagination justify-content-center">
+        <!-- First Button -->
+        <li class="page-item <?= ($page <= 1) ? 'disabled' : ''; ?>">
+            <a class="page-link" href="?page=1&search=<?= $search; ?>" aria-label="First">
+                <span aria-hidden="true">&laquo;</span>
+            </a>
+        </li>
+
+        <!-- Previous Button -->
+        <li class="page-item <?= ($page <= 1) ? 'disabled' : ''; ?>">
+            <a class="page-link" href="?page=<?= $page - 1; ?>&search=<?= $search; ?>" aria-label="Previous">
+                <span aria-hidden="true"><</span>
+            </a>
+        </li>
+
+        <?php
+        // Define the range of pages to show
+        $start_page = max(1, $page - 1); // At least 1, one before current
+        $end_page = min($total_pages, $page + 1); // At most the total, one after current
+
+        // Ensure exactly 3 pages are shown when possible
+        if ($start_page === 1) {
+            $end_page = min(3, $total_pages); // Expand to three pages from the beginning
+        } elseif ($end_page === $total_pages) {
+            $start_page = max(1, $total_pages - 2); // Expand to three pages near the end
+        }
+
+        // Generate page links
+        for ($i = $start_page; $i <= $end_page; $i++): ?>
+            <li class="page-item <?= ($i == $page) ? 'active' : ''; ?>">
+                <a class="page-link" href="?page=<?= $i; ?>&search=<?= $search; ?>"><?= $i; ?></a>
+            </li>
+        <?php endfor; ?>
+
+        <!-- Next Button -->
+        <li class="page-item <?= ($page >= $total_pages) ? 'disabled' : ''; ?>">
+            <a class="page-link" href="?page=<?= $page + 1; ?>&search=<?= $search; ?>" aria-label="Next">
+                <span aria-hidden="true">></span>
+            </a>
+        </li>
+
+        <!-- Last Button -->
+        <li class="page-item <?= ($page >= $total_pages) ? 'disabled' : ''; ?>">
+            <a class="page-link" href="?page=<?= $total_pages; ?>&search=<?= $search; ?>" aria-label="Last">
+                <span aria-hidden="true">&raquo;</span>
+            </a>
+        </li>
+    </ul>
+</nav>
+
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer py-4  ">
+        <div class="container-fluid">
+          <div class="row align-items-center justify-content-lg-between">
+            <div class="col-lg-6 mb-lg-0 mb-4">
+              <div class="copyright text-center text-sm text-muted text-lg-start">
+                © <script>
+                  document.write(new Date().getFullYear())
+                </script>,
+                <a href="../pages/dashboard.php" class="font-weight-bold" target="_blank">Sektor Sumber Dan Teknologi Pendidikan Jabatan Pendidikan Negeri Kelantan</a>
+        
+  <!--   Core JS Files   -->
+  <script src="../assets/js/core/popper.min.js"></script>
+  <script src="../assets/js/core/bootstrap.min.js"></script>
+  <script src="../assets/js/plugins/perfect-scrollbar.min.js"></script>
+  <script src="../assets/js/plugins/smooth-scrollbar.min.js"></script>
+  <script>
+    var win = navigator.platform.indexOf('Win') > -1;
+    if (win && document.querySelector('#sidenav-scrollbar')) {
+      var options = {
+        damping: '0.5'
+      }
+      Scrollbar.init(document.querySelector('#sidenav-scrollbar'), options);
+    }
+  </script>
+
+  <script>
+  function confirmDelete() {
+      return confirm("Adakah anda pasti mahu memadam admin ini?");
+  }
+  </script>
+
+
+  <!-- Github buttons -->
+  <script async defer src="https://buttons.github.io/buttons.js"></script>
+  <!-- Control Center for Material Dashboard: parallax effects, scripts for the example pages etc -->
+  <script src="../assets/js/material-dashboard.min.js?v=3.2.0"></script>
+</body>
+
+</html>
