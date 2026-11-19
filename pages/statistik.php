@@ -152,7 +152,7 @@
   FROM aktiviti a
   JOIN sekolah s ON a.SK_Kod_Sek = s.SK_Kod_Sek
   JOIN ppd p ON s.PPD_ID = p.PPD_ID
-  GROUP BY p.PPD_ID
+  GROUP BY p.PPD_ID, p.PPD_Nama
   ORDER BY AktivitiCount DESC
   ";
 
@@ -233,7 +233,7 @@
     $pesertaHighestAktivitiQuery .= " WHERE " . implode(" AND ", $whereClauses);
   }
 
-  $pesertaHighestAktivitiQuery .= " GROUP BY peserta.PS_Nama ORDER BY total_aktiviti DESC  LIMIT 50";
+  $pesertaHighestAktivitiQuery .= " GROUP BY peserta.PS_Nama, aktiviti.SK_Nama_AK ORDER BY total_aktiviti DESC  LIMIT 50";
   $pesertaHighestAktivitiResult = mysqli_query($conn, $pesertaHighestAktivitiQuery);
 
   // Fetch pembimbing with highest participation
@@ -249,7 +249,7 @@
         $pembimbingHighestAktivitiQuery .= " WHERE " . implode(" AND ", $whereClauses);
     }
 
-    $pembimbingHighestAktivitiQuery .= " GROUP BY guru.GR_Nama ORDER BY total_aktiviti DESC  LIMIT 50";
+    $pembimbingHighestAktivitiQuery .= " GROUP BY guru.GR_Nama, aktiviti.SK_Nama_AK ORDER BY total_aktiviti DESC  LIMIT 50";
     $pembimbingHighestAktivitiResult = mysqli_query($conn, $pembimbingHighestAktivitiQuery);
 
    // Query to fetch student performance with total pencapaian based on PN_Kedudukan
@@ -297,7 +297,7 @@
   }
 
   // Group by student name and order by total achievements
-  $studentPerformanceQuery .= " GROUP BY peserta.PS_Nama 
+  $studentPerformanceQuery .= " GROUP BY peserta.PS_Nama, aktiviti.SK_Nama_AK, pencapaian.PN_Kedudukan
                             ORDER BY Bilangan_Pencapaian DESC LIMIT 50";
 
   // Run the query and fetch the result

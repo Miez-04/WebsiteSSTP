@@ -102,7 +102,7 @@
     JOIN ppd ON ppd.PPD_ID= sekolah.PPD_ID
     WHERE 1=1
     " . ($whereClauseString ? " AND $whereClauseString" : "") . "
-    GROUP BY murid.MD_IC
+    GROUP BY peserta.MD_IC, peserta.PS_Nama, aktiviti.SK_Nama_AK, sekolah.PPD_ID
     ORDER BY penyertaan_count DESC;
     ";
 
@@ -146,7 +146,7 @@
       LEFT JOIN pertandingan ON pencapaian.PT_ID = pertandingan.PT_ID
       LEFT JOIN aktiviti ON peserta.AK_ID = aktiviti.AK_ID
       LEFT JOIN sekolah ON aktiviti.SK_Kod_Sek = sekolah.SK_Kod_Sek
-      GROUP BY peserta.PS_Nama
+      GROUP BY peserta.MD_IC, peserta.PS_Nama, aktiviti.SK_Nama_AK, pencapaian.PN_Kedudukan
       ORDER BY Bilangan_Pencapaian DESC
 
     ";
@@ -257,7 +257,7 @@
 
     // Add grouping and ordering to the query, ordering by Total_Points to rank the students
     $studentPerformanceQuerySR .= "
-    GROUP BY peserta.PS_Nama 
+    GROUP BY peserta.MD_IC, peserta.PS_Nama, aktiviti.SK_Nama_AK
     ORDER BY Total_Points DESC
     ";
 
@@ -328,7 +328,7 @@
 
     // Add grouping and ordering to the query, ordering by Total_Points to rank the students
     $studentPerformanceQuerySM .= "
-    GROUP BY peserta.PS_Nama 
+    GROUP BY peserta.MD_IC, peserta.PS_Nama, aktiviti.SK_Nama_AK
     ORDER BY Total_Points DESC
     ";
 
@@ -399,7 +399,7 @@
 
     // Add grouping and ordering to the query, ordering by Total_Points to rank the students
     $studentPerformanceQueryPPKI .= "
-    GROUP BY peserta.PS_Nama 
+    GROUP BY peserta.MD_IC, peserta.PS_Nama, murid.MD_Jenis, aktiviti.SK_Nama_AK
     ORDER BY Total_Points DESC
     ";
 
@@ -469,7 +469,7 @@
 
     // Add grouping and ordering to the query, ordering by Total_Points to rank the students
     $bestStudentQuery .= "
-    GROUP BY peserta.PS_Nama 
+    GROUP BY peserta.MD_IC, peserta.PS_Nama, murid.MD_Jenis, aktiviti.SK_Nama_AK
     ORDER BY Total_Points DESC
     ";
 
@@ -517,7 +517,7 @@
 
   // Grouping and Ordering
   $pembimbingTerbaikQuery .= "
-      GROUP BY guru.GR_IC, guru.GR_Nama
+      GROUP BY guru.GR_IC, guru.GR_Nama, pembimbing.PM_Nama, aktiviti.SK_Nama_AK
       ORDER BY Total_Points DESC
   ";
 
@@ -561,7 +561,7 @@
       LEFT JOIN pertandingan ON pencapaian.PT_ID = pertandingan.PT_ID
       LEFT JOIN aktiviti ON peserta.AK_ID = aktiviti.AK_ID
       LEFT JOIN sekolah ON aktiviti.SK_Kod_Sek = sekolah.SK_Kod_Sek  
-      GROUP BY peserta.PS_Nama
+      GROUP BY peserta.MD_IC, peserta.PS_Nama, aktiviti.SK_Nama_AK, pencapaian.PN_Kedudukan
       ORDER BY Bilangan_Pencapaian DESC
     ";
 
